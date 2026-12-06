@@ -53,7 +53,7 @@ section{margin:28px 0}h2{font-size:22px;margin-bottom:12px}
 #lock,#md{position:fixed;inset:0;display:none;place-items:center;z-index:80;background:var(--bg)}#md{background:rgba(0,0,0,.45);z-index:70}
 .dlg{background:var(--cd);border-radius:22px;padding:24px;width:min(420px,92vw);box-shadow:var(--sh);display:grid;gap:12px}.dbtn{display:flex;gap:8px;justify-content:flex-end}
 #vw{position:fixed;inset:0;background:#0f0d10;color:#fff;z-index:50;display:none;flex-direction:column}#vw.on{display:flex}
-.vtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));z-index:3}
+.vtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));z-index:8;position:relative}
 .vn{flex:1;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vb{display:flex;gap:6px;flex-wrap:wrap}
 .vtop button,.vtop select{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;border:0;padding:6px 10px}.vtop option{color:#000}
 .stage{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
@@ -62,13 +62,18 @@ section{margin:28px 0}h2{font-size:22px;margin-bottom:12px}
 .a-fade{animation:fi .8s}.a-zoom{animation:kb 10s ease-out forwards}.a-slide{animation:sl .6s}
 @keyframes fi{from{opacity:0}}@keyframes kb{from{transform:scale(1)}to{transform:scale(1.12)}}@keyframes sl{from{transform:translateX(60px);opacity:0}}
 .nv{position:absolute;top:50%;width:46px;height:60px;margin-top:-30px;background:rgba(255,255,255,.14);color:#fff;box-shadow:none;font-size:28px;padding:0;z-index:3}.nv.p{left:6px}.nv.n{right:6px}
-#info{position:absolute;right:0;top:0;bottom:0;width:min(330px,100%);background:var(--cd);color:var(--ink);padding:64px 18px 18px;overflow:auto;z-index:4;display:grid;gap:8px;align-content:start}
+#info{position:absolute;right:0;top:58px;bottom:0;width:min(340px,100%);background:var(--cd);color:var(--ink);padding:16px 18px 22px;overflow:auto;z-index:5;display:grid;gap:10px;align-content:start;border-radius:20px 0 0 0;box-shadow:-6px 0 24px rgba(0,0,0,.35)}
+#info .ih{display:flex;justify-content:space-between;align-items:center}#info dl{margin:0}
+.stage img.ph{width:100%;height:100%;object-fit:contain;filter:blur(3px);cursor:default}
+.seg{display:inline-flex;background:var(--ln);border-radius:16px;padding:4px;gap:4px;margin:0 0 12px}.seg button{background:none;box-shadow:none;border-radius:12px;padding:7px 16px}.seg button.on{background:var(--cd);color:var(--ac);box-shadow:var(--sh)}.seg b{font-weight:600;opacity:.6;margin-left:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:5px 11px;border-radius:16px;box-shadow:none;border:1px solid var(--ln);background:var(--bg);font-size:13px}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 #info dt{color:var(--mu);font-size:12px}#info dd{margin:0 0 6px;word-break:break-all}#info textarea{width:100%}
 @media(max-width:760px){
  header{padding:8px 14px}
  nav{position:fixed;bottom:0;left:0;right:0;margin:0;justify-content:space-around;background:var(--cd);padding:6px 2px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--ln);z-index:30;gap:0}
  nav button{display:flex;flex-direction:column;align-items:center;font-size:10px;padding:3px 4px;line-height:1.2;border-radius:10px}nav i{display:block;font-size:19px}
- #selbar{bottom:78px}main{padding:12px 14px 130px}.nv{width:36px}}
+ #selbar{bottom:78px}main{padding:12px 14px 130px}.nv{width:36px}
+ #info{top:auto;left:0;width:100%;max-height:58%;border-radius:22px 22px 0 0}#vw.hasinfo .stage{margin-bottom:46%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -85,17 +90,17 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const TABS=[['home','🏠','Home'],['gallery','🖼️','Memories'],['albums','📁','Albums'],['fav','❤️','Favorites'],['timeline','🕰️','Timeline'],['upload','⬆️','Upload'],['settings','⚙️','Settings']];
 const CH=3145728,PAGE=48;
-let tok=localStorage.fmT||'',S={m:[],c:[],cfg:{},ver:'',role:'',q:'',ty:'',cat:'',fav:0,v:'home',sel:new Set(),selMode:0,n:PAGE,lists:{},up:[],lk:''};
-const fmt=b=>b>1e9?(b/1e9).toFixed(2)+' GB':b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+let tok=localStorage.fmT||'',S={m:[],c:[],cfg:{},ver:'',role:'',q:'',ty:'image',cat:'',fav:0,v:'home',sel:new Set(),selMode:0,n:PAGE,lists:{},up:[],lk:''};
+const fmt=b=>b>1e9?(b/1e9).toFixed(2)+' GB':b>1e6?(b/1e6).toFixed(1)+' MB':(b?Math.max(1,Math.round(b/1e3)):0)+' KB';
 const dt=m=>m.taken||m.created,dstr=s=>s?new Date(s).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'—';
 const cn=m=>String(m.cat||'').split(',').map(i=>(S.c.find(c=>c.id==i)||{}).name).filter(Boolean).join(', ');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function retry(f,n=3){for(let i=0;;i++){try{return await f()}catch(e){if(i>=n-1||e.message=='AUTH')throw e;await sleep(700*(i+1))}}}
+async function retry(f,n=3){for(let i=0;;i++){try{return await f()}catch(e){if(i>=n-1||e.message=='AUTH'||(e.srv&&!/Service|Server|timed|Exceeded|failed|Drive|Could not|Try again/i.test(e.message)))throw e;await sleep(700*(i+1))}}}
 function toast(t,bad,keep){const d=document.createElement('div');d.className='toast'+(bad?' bad':'');d.textContent=t;$('#toasts').append(d);if(!keep)setTimeout(()=>d.remove(),3800);return d}
 async function api(a,d={}){
  if(API.startsWith('PASTE'))throw Error('Add your Web App URL at the top of index.html');
  const r=await fetch(API,{method:'POST',body:JSON.stringify({a,t:tok,...d})}),j=await r.json();
- if(!j.ok){if(j.err==='AUTH')lock('Your session expired. Please sign in again.');throw Error(j.err)}return j.d}
+ if(!j.ok){if(j.err==='AUTH')lock('Your session expired. Please sign in again.');const er=Error(j.err);er.srv=1;throw er}return j.d}
 
 /* ---------- sign in ---------- */
 function lock(msg){tok='';localStorage.removeItem('fmT');const l=$('#lock');l.style.display='grid';
@@ -110,15 +115,15 @@ async function load(){const d=await api('init',{ver:S.ver});S.cfg=d.cfg;S.c=d.ca
 function start(){load().catch(e=>toast(e.message,1))}
 
 /* ---------- thumbnails: lazy, batched, cached in the browser (Cache API) ---------- */
-const tq=new Set(),tm={};let tt,busy=0;
+const tq=new Set(),tm={},TR={};let tt,busy=0;
 const cp=window.caches?caches.open('fm-th'):Promise.reject();
 const cget=async id=>{try{const r=await(await cp).match('/'+id);return r?r.text():''}catch{return''}};
 const cput=(id,u)=>cp.then(c=>c.put('/'+id,new Response(u))).catch(()=>{});
 const paint=(id,u)=>$$('img[data-id="'+id+'"]').forEach(i=>{i.src=u;i.classList.add('ok')});
 async function want(img){const id=img.dataset.id,u=tm[id]||await cget(id);if(u){tm[id]=u;return paint(id,u)}tq.add(id);clearTimeout(tt);tt=setTimeout(flush,60)}
 async function flush(){if(busy||!tq.size)return;busy=1;const ids=[...tq].slice(0,12);ids.forEach(i=>tq.delete(i));
- try{const r=await api('thumbs',{ids});for(const id in r){tm[id]=r[id];paint(id,r[id]);cput(id,r[id])}}catch(e){}busy=0;flush()}
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);want(e.target)}}),{rootMargin:'400px'});
+ try{const r=await api('thumbs',{ids});for(const id in r){tm[id]=r[id];paint(id,r[id]);cput(id,r[id])}ids.filter(i=>!r[i]).forEach(i=>{const k=TR[i]=(TR[i]||0)+1;if(k<4)setTimeout(()=>{tq.add(i);flush()},7000*k)})}catch(e){}busy=0;flush()} /* new uploads: Drive makes thumbnails a few seconds late, so ask again */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);want(e.target)}}),{rootMargin:'800px'});
 const mo=new IntersectionObserver(es=>{if(es[0].isIntersecting)more()},{rootMargin:'600px'});
 function after(){$$('img[data-id]:not(.ok)').forEach(i=>io.observe(i));mo.disconnect();const s=$('#more');if(s)mo.observe(s)}
 
@@ -128,22 +133,28 @@ const empty=(t,p,g,b)=>`<div class="empty"><div class="big">📷</div><h3>${t}</
 function row(t,L,l){if(!L.length)return'';S.lists[l]=L;return`<section><h2>${t}</h2><div class="hrow">${L.map((m,i)=>card(m,l,i)).join('')}</div></section>`}
 function filt(){const q=S.q.toLowerCase();return S.m.filter(m=>(!S.ty||m.type==S.ty)&&(!S.cat||String(m.cat).split(',').includes(S.cat))&&(!S.fav||m.fav)&&(!q||(m.name+' '+m.desc+' '+cn(m)+' '+dt(m).slice(0,4)+' '+MON[+dt(m).slice(5,7)-1]).toLowerCase().includes(q)))}
 function chunk(L,a,b){return L.slice(a,b).map((m,i)=>{let h='';if(S.v=='timeline'){const k=dt(m).slice(0,7);if(k!=S.lk){S.lk=k;h=`<h3 class="mh">${MON[+k.slice(5)-1]||''} ${k.slice(0,4)}</h3>`}}return h+card(m,'g',a+i)}).join('')}
-function gridHtml(){const L=filt();S.lists.g=L;S.lk='';S.n=PAGE;return L.length?chunk(L,0,PAGE)+'':empty(S.fav?'No favorites yet':'Nothing found',S.fav?'Tap the heart on any photo or video to keep it close.':'Try a different search, or add new memories.',S.fav?'':'upload','Add memories')}
+function gridHtml(){const L=filt();S.lists.g=L;S.lk='';S.n=PAGE;return L.length?chunk(L,0,PAGE):empty(S.fav?'No favorites yet':S.q?'Nothing found':S.ty=='video'?'No videos here yet':'No photos here yet',S.fav?'Tap the heart on any photo or video to keep it close.':'Add new memories, or try another search.',S.fav?'':'upload','Add memories')}
 function more(){const L=S.lists.g;if(!L||S.n>=L.length||!$('#grid'))return;const a=S.n;S.n+=PAGE;$('#grid').insertAdjacentHTML('beforeend',chunk(L,a,S.n));after()}
+const albOpts=(sel,first)=>(first?`<option value="">${first}</option>`:'')+S.c.map(c=>`<option value="${c.id}"${c.id==sel?' selected':''}>${esc(c.icon+' '+c.name)}</option>`).join('')+'<option value="__new">＋ New album…</option>';
+const refreshSel=s=>{const v=s.value;s.innerHTML=albOpts(v,s.dataset.first);s.value=v};
+const cnt=()=>{const q=S.ty;S.ty='';const L=filt();S.ty=q;return[L.filter(m=>m.type=='image').length,L.filter(m=>m.type=='video').length]};
+const segIn=()=>{const[a,b]=cnt();return`<button data-ty="image" class="${S.ty=='image'?'on':''}">📷 Photos <b>${a}</b></button><button data-ty="video" class="${S.ty=='video'?'on':''}">🎬 Videos <b>${b}</b></button>`};
+const seg=()=>`<div class="seg" id="seg">${segIn()}</div>`;
+function refreshGrid(){$('#grid').innerHTML=gridHtml();const s=$('#seg');if(s)s.innerHTML=segIn();after()}
 const V={
  home(){const m=S.m;if(!m.length)return`<div class="grid">${empty('Your family album is ready','Upload your first photos and videos, or drop them into the Drive folder and press Sync.','upload','Add memories')}</div>`;
   const d=new Date(),od=m.filter(x=>{const t=new Date(dt(x));return t.getDate()==d.getDate()&&t.getMonth()==d.getMonth()&&t.getFullYear()<d.getFullYear()}),
-  im=m.filter(x=>x.type=='image').length,tot=m.reduce((a,x)=>a+x.size,0),rnd=[...m].sort(()=>Math.random()-.5).slice(0,8);
+  ph=x=>x.type=='image',im=m.filter(ph).length,tot=m.reduce((a,x)=>a+x.size,0),rec=[...m].sort((a,b)=>b.created.localeCompare(a.created)),rnd=m.filter(ph).sort(()=>Math.random()-.5).slice(0,8);
   return`<div class="hero"><h1>Welcome home</h1><p>${im} photos, ${m.length-im} videos, ${fmt(tot)} of family memories.</p></div>`+
-  row('Featured',m.filter(x=>x.feat),'f')+row('On this day',od,'od')+row('Recently added',[...m].sort((a,b)=>b.created.localeCompare(a.created)).slice(0,10),'new')+
+  row('Featured',m.filter(x=>x.feat),'f')+row('On this day',od,'od')+row('New photos',rec.filter(ph).slice(0,10),'new')+row('New videos',rec.filter(x=>!ph(x)).slice(0,10),'nv')+
   row('Rediscover <button class="lnk" data-act="shuffle">Shuffle</button>',rnd,'rnd')},
- gallery(){const c=S.c.find(x=>x.id==S.cat);return`<h2>${c?esc(c.icon+' '+c.name):'All memories'}</h2><div class="bar"><input id="q" type="search" placeholder="Search name, album, caption, year" value="${esc(S.q)}"><select id="ty"><option value="">Photos & videos</option><option value="image"${S.ty=='image'?' selected':''}>Photos</option><option value="video"${S.ty=='video'?' selected':''}>Videos</option></select>${c?'':`<select id="ct"><option value="">All albums</option>${S.c.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>`}<button data-act="selmode">${S.selMode?'Done':'Select'}</button></div><div class="grid" id="grid">${gridHtml()}</div><div id="more"></div>`},
+ gallery(){const c=S.c.find(x=>x.id==S.cat);return`<h2>${c?esc(c.icon+' '+c.name):'All memories'}</h2>${seg()}<div class="bar"><input id="q" type="search" placeholder="Search name, album, caption, year" value="${esc(S.q)}">${c?'':`<select id="ct" data-alb data-first="All albums">${albOpts(S.cat,'All albums')}</select>`}<button data-act="selmode">${S.selMode?'Done':'Select'}</button></div><div class="grid" id="grid">${gridHtml()}</div><div id="more"></div>`},
  fav(){return V.gallery().replace('All memories','Favorites')},
- timeline(){S.q='';S.ty='';return`<h2>Timeline</h2><div class="grid" id="grid">${gridHtml()}</div><div id="more"></div>`},
- albums(){const t=S.c.map(c=>{const L=S.m.filter(m=>String(m.cat).split(',').includes(c.id)),f=L.find(m=>m.type=='image')||L[0];
-  return`<div class="tile"><div class="card" data-go="gallery/${c.id}">${f?`<img data-id="${f.id}" alt="">`:`<span class="em">${esc(c.icon)}</span>`}</div><div class="meta">${esc(c.icon)} ${esc(c.name)} <span class="mu">${L.length}</span></div>${S.role=='admin'&&c.id!='uncat'?`<div class="adm"><button data-act="editcat" data-id="${c.id}">✎</button><button data-act="delcat" data-id="${c.id}">✕</button></div>`:''}</div>`}).join('');
-  return`<h2>Albums</h2><div class="bar">${S.role=='admin'?'<button class="pri" data-act="newcat">+ New album</button>':''}</div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))"><div class="tile"><div class="card" data-go="gallery"><span class="em">🖼️</span></div><div class="meta">All memories <span class="mu">${S.m.length}</span></div></div>${t}</div>`},
- upload(){return`<h2>Add memories</h2><label class="drop" id="drop"><input type="file" id="fi" multiple accept="image/*,video/*,.heic,.mov" hidden><span class="big">☁️</span><b>Drop photos and videos here</b><span class="mu">or tap to choose · JPG, PNG, WEBP, HEIC, MP4, MOV · up to ${esc(S.cfg.MaxMB||500)} MB each</span></label><div class="bar"><label>Add to album <select id="ucat">${S.c.map(c=>`<option value="${c.id}"${c.id=='uncat'?' selected':''}>${esc(c.icon+' '+c.name)}</option>`).join('')}</select></label></div><div id="uq">${uqHtml()}</div><p class="mu">You can keep browsing while files upload.</p>`},
+ timeline(){S.q='';return`<h2>Timeline</h2>${seg()}<div class="grid" id="grid">${gridHtml()}</div><div id="more"></div>`},
+ albums(){const t=S.c.map(c=>{const L=S.m.filter(m=>String(m.cat).split(',').includes(c.id)),f=L.find(m=>m.type=='image')||L[0],v=L.filter(m=>m.type=='video').length;
+  return`<div class="tile"><div class="card" data-go="gallery/${c.id}">${f?`<img data-id="${f.id}" alt="">`:`<span class="em">${esc(c.icon)}</span>`}</div><div class="meta">${esc(c.icon)} ${esc(c.name)}</div><div class="mu">${L.length-v} photos${v?`, ${v} videos`:''}</div>${S.role=='admin'&&c.id!='uncat'?`<div class="adm"><button data-act="editcat" data-id="${c.id}" aria-label="Rename">✎</button><button data-act="delcat" data-id="${c.id}" aria-label="Delete album">✕</button></div>`:''}</div>`}).join('');
+  return`<h2>Albums</h2><div class="bar"><button class="pri" data-act="newcat">+ New album</button></div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))"><div class="tile"><div class="card" data-go="gallery"><span class="em">🖼️</span></div><div class="meta">All memories</div><div class="mu">${S.m.length} items</div></div>${t}</div>`},
+ upload(){return`<h2>Add memories</h2><label class="drop" id="drop"><input type="file" id="fi" multiple accept="image/*,video/*,.heic,.mov" hidden><span class="big">☁️</span><b>Drop photos and videos here</b><span class="mu">or tap to choose · JPG, PNG, WEBP, HEIC, MP4, MOV · up to ${esc(S.cfg.MaxMB||500)} MB each</span></label><div class="bar"><label>Add to album <select id="ucat" data-alb>${albOpts('uncat')}</select></label></div><div id="uq">${uqHtml()}</div><p class="mu">You can keep browsing while files upload.</p>`},
  settings(){const im=S.m.filter(m=>m.type=='image').length,adm=S.role=='admin';return`<h2>Settings</h2>
  <div class="panel"><h3>Storage</h3><p>${im} photos, ${S.m.length-im} videos, ${fmt(S.m.reduce((a,m)=>a+m.size,0))} in the family folder.</p></div>
  <div class="panel"><h3>Google Drive sync</h3><p class="mu">Last sync: ${S.cfg.LastSync?new Date(S.cfg.LastSync).toLocaleString():'never'}. Files added straight to the Drive folder show up automatically.</p><div>${adm?'<button class="pri" data-act="sync">Sync now</button> ':''}${S.cfg.FolderLink?`<a href="${esc(S.cfg.FolderLink)}" target="_blank" rel="noopener">Open Drive folder</a>`:''}</div></div>
@@ -151,24 +162,38 @@ const V={
  ${adm?`<div class="panel"><h3>Album options</h3><label>Album name<input id="s1" value="${esc(S.cfg.AppName)}"></label><label>Largest upload (MB)<input id="s2" type="number" min="1" value="${esc(S.cfg.MaxMB)}"></label><label>Slideshow music (direct .mp3 link, optional)<input id="s3" value="${esc(S.cfg.MusicUrl||'')}"></label><div><button class="pri" data-act="savecfg">Save</button></div></div>`:''}
  <div class="panel"><div><button data-act="logout">Sign out</button> <span class="mu">Signed in as ${S.role}</span></div></div>`}
 };
-function render(){const[v,x]=location.hash.slice(1).split('/');S.v=V[v]?v:'home';S.cat=S.v=='gallery'?(x||''):'';S.fav=S.v=='fav'?1:0;if(S.v!='gallery'&&S.v!='fav'){S.q='';S.ty=''}
+function render(){const[v,x]=location.hash.slice(1).split('/');S.v=V[v]?v:'home';S.cat=S.v=='gallery'?(x||''):'';S.fav=S.v=='fav'?1:0;if(S.v!='gallery'&&S.v!='fav'&&S.v!='timeline')S.q=''
  $('#nav').innerHTML=TABS.map(t=>`<button data-go="${t[0]}" class="${t[0]==S.v?'on':''}"><i>${t[1]}</i>${t[2]}</button>`).join('');
  S.lists={};$('#app').innerHTML=V[S.v]();after();selbar();
- if($('#ct')){$('#ct').value=S.cat}}
-const go=h=>{if(location.hash=='#'+h)render();else location.hash=h};
-addEventListener('hashchange',()=>{S.sel.clear();S.selMode=0;scrollTo(0,0);render()});
+ if($('#ct'))$('#ct').value=S.cat;$$('select[data-alb]').forEach(s=>s.dataset.prev=s.value)}
+/* history: phone Back walks back through the app (overlays first), and only exits from Home */
+const dep=()=>(history.state&&history.state.d)||0;let LY=0;
+const pushL=()=>history.pushState({d:dep(),L:++LY},'');
+let UP=0;const popL=(n=1)=>{n=Math.min(n,LY);if(n>0){LY-=n;UP++;history.go(-n)}};
+function nav(){S.sel.clear();S.selMode=0;scrollTo(0,0);render()}
+function go(h){const d=dep(),top=!h.includes('/');S.sel.clear();S.selMode=0;
+ if(h=='home'){if(d>0)history.go(-d);else{history.replaceState({d:0},'','#home');nav()}return}
+ if(top&&d>0)history.replaceState({d},'','#'+h);else history.pushState({d:d+1},'','#'+h);nav()}
+addEventListener('popstate',()=>{if(UP){UP--;return}const n=(history.state&&history.state.L)||0;let c=0;
+ while(LY>n){c=1;LY--;if($('#md').style.display=='grid')closeMd(null);else if(W.info){W.info=0;show()}else hideV()}
+ if(!c)nav()});
 
 /* ---------- selection ---------- */
 function selbar(){const b=$('#selbar'),n=S.sel.size;b.className=S.selMode?'on':'';if(!S.selMode)return;
- b.innerHTML=`<b>${n} selected</b><button data-act="dlsel">⬇ Download</button><button data-act="movesel">📁 Album</button>${S.role=='admin'?'<button class="dng" data-act="delsel">🗑 Delete</button>':''}<button data-act="cancelsel">Cancel</button>`}
+ b.innerHTML=`<b>${n} selected</b><button data-act="dlsel">⬇ Download</button><button data-act="movesel">📁 Add to album</button>${S.role=='admin'?'<button class="dng" data-act="delsel">🗑 Delete</button>':''}<button data-act="cancelsel">Cancel</button>`}
 function tog(id,el){S.sel.has(id)?S.sel.delete(id):S.sel.add(id);el.classList.toggle('sel');const c=el.querySelector('.chk');if(c)c.textContent=S.sel.has(id)?'✓':'';selbar()}
 
 /* ---------- dialogs ---------- */
-function dlg(t,body,ok='OK',cls='pri'){return new Promise(r=>{const m=$('#md');m.style.display='grid';m.innerHTML=`<div class="dlg"><h2>${t}</h2><div class="db" style="display:grid;gap:8px">${body}</div><div class="dbtn"><button data-d="0">Cancel</button><button class="${cls}" data-d="1">${ok}</button></div></div>`;
- m.onclick=e=>{const b=e.target.closest('[data-d]');if(!b&&e.target!==m)return;m.style.display='none';r(b&&b.dataset.d=='1'?m.querySelector('.db'):null)}})}
+let mdRes=null;
+function closeMd(v){$('#md').style.display='none';const r=mdRes;mdRes=null;if(r)setTimeout(()=>r(v),70)}
+function dlg(t,body,ok='OK',cls='pri'){return new Promise(r=>{mdRes=r;pushL();const m=$('#md');m.style.display='grid';m.innerHTML=`<div class="dlg"><h2>${t}</h2><div class="db" style="display:grid;gap:8px">${body}</div><div class="dbtn"><button data-d="0">Cancel</button><button class="${cls}" data-d="1">${ok}</button></div></div>`;
+ m.onclick=e=>{const b=e.target.closest('[data-d]');if(!b&&e.target!==m)return;closeMd(b&&b.dataset.d=='1'?m.querySelector('.db'):null);popL()}})}
 const catOpts=(skip)=>S.c.filter(c=>c.id!=skip).map(c=>`<option value="${c.id}">${esc(c.icon+' '+c.name)}</option>`).join('');
+async function mkAlbum(name,icon){const r=await api('catSave',{name,icon:icon||'📁'});S.c=r.cats;save();$$('select[data-alb]').forEach(refreshSel);return r.id}
+async function quickNew(){const el=await dlg('New album','<input id="cn" placeholder="Album name, e.g. Beach 2026"><input id="ci" placeholder="Emoji" value="📁">','Create');if(!el)return'';
+ const n=el.querySelector('#cn').value.trim();if(!n)return'';try{const id=await mkAlbum(n,el.querySelector('#ci').value);toast('Album created');return id}catch(e){toast(e.message,1);return''}}
 async function catForm(c){const el=await dlg(c?'Edit album':'New album',`<input id="cn" placeholder="Album name" value="${esc(c?c.name:'')}"><input id="ci" placeholder="Emoji" value="${esc(c?c.icon:'📁')}"><input id="cd" placeholder="Description (optional)" value="${esc(c?c.desc:'')}">`,'Save');
- if(!el)return;try{S.c=await api('catSave',{id:c&&c.id,name:el.querySelector('#cn').value,icon:el.querySelector('#ci').value,desc:el.querySelector('#cd').value});save();render();toast('Album saved')}catch(e){toast(e.message,1)}}
+ if(!el)return;try{S.c=(await api('catSave',{id:c&&c.id,name:el.querySelector('#cn').value,icon:el.querySelector('#ci').value,desc:el.querySelector('#cd').value})).cats;save();render();toast('Album saved')}catch(e){toast(e.message,1)}}
 
 /* ---------- actions ---------- */
 async function patch(ids,set){const r=await api('upd',{ids,set});ids.forEach(i=>Object.assign(S.byId[i],set));S.ver=r.ver;save()}
@@ -184,7 +209,9 @@ async function act(a,b){
  else if(a=='cancelsel'){S.selMode=0;S.sel.clear();render()}
  else if(a=='dlsel'){for(const id of [...S.sel])await dl(S.byId[id])}
  else if(a=='delsel'){if(await remove([...S.sel])){S.selMode=0;render()}}
- else if(a=='movesel'){const el=await dlg('Add to album',`<select id="mc">${catOpts()}</select>`,'Add');if(!el)return;try{await patch([...S.sel],{cat:el.querySelector('#mc').value});toast('Moved to album');S.selMode=0;S.sel.clear();render()}catch(e){toast(e.message,1)}}
+ else if(a=='movesel'){const el=await dlg('Add to album',`<select id="mc">${catOpts('uncat')}</select><input id="mn" placeholder="…or type a new album name">`,'Add');if(!el)return;
+  try{const nn=el.querySelector('#mn').value.trim(),cid=nn?await mkAlbum(nn):el.querySelector('#mc').value,ids=[...S.sel],r=await api('upd',{ids,add:cid});
+   ids.forEach(i=>{const m=S.byId[i],a=String(m.cat).split(',').filter(x=>x&&x!='uncat');if(!a.includes(cid))a.push(cid);m.cat=a.join(',')});S.ver=r.ver;save();toast('Added to album');S.selMode=0;S.sel.clear();render()}catch(e){toast(e.message,1)}}
  else if(a=='newcat')catForm();
  else if(a=='editcat')catForm(S.c.find(c=>c.id==b.dataset.id));
  else if(a=='delcat'){const id=b.dataset.id,el=await dlg('Delete this album?',`<p>The photos stay safe. Move them to:</p><select id="to">${catOpts(id)}</select>`,'Delete album','dng');if(!el)return;
@@ -195,63 +222,92 @@ async function act(a,b){
  else if(a=='logout'){localStorage.removeItem('fmC');lock()}}
 document.addEventListener('click',e=>{const t=e.target;let b;
  if(b=t.closest('[data-v]'))return vAct(b.dataset.v);
+ if(b=t.closest('[data-chip]'))return chip(b.dataset.chip);
+ if(b=t.closest('[data-ty]')){S.ty=b.dataset.ty;S.sel.clear();return refreshGrid()}
  if(b=t.closest('[data-fav]')){e.stopPropagation();return fav(b.dataset.fav)}
  if(b=t.closest('#drop')){return}
  if(b=t.closest('.card[data-l]')){if(S.selMode)tog(b.dataset.id,b);else openV(b.dataset.l,+b.dataset.i);return}
  if(b=t.closest('[data-go]'))return go(b.dataset.go);
  if(b=t.closest('[data-act]'))act(b.dataset.act,b)});
-document.addEventListener('input',e=>{if(e.target.id=='q'){S.q=e.target.value;clearTimeout(S.qt);S.qt=setTimeout(()=>{$('#grid').innerHTML=gridHtml();after()},200)}});
-document.addEventListener('change',e=>{const t=e.target;if(t.id=='ty'||t.id=='ct'){if(t.id=='ty')S.ty=t.value;else{S.cat=t.value}$('#grid').innerHTML=gridHtml();after()}
+document.addEventListener('input',e=>{if(e.target.id=='q'){S.q=e.target.value;clearTimeout(S.qt);S.qt=setTimeout(refreshGrid,200)}});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.alb!==undefined){if(t.value=='__new'){const id=await quickNew();t.value=id||t.dataset.prev||''}t.dataset.prev=t.value;if(t.id=='ct'){S.cat=t.value;refreshGrid()}return}
  if(t.id=='fi'){addFiles(t.files);t.value=''}});
-document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('#drop')){e.preventDefault();$('#drop').classList.add('over')}});
-document.addEventListener('dragleave',()=>$('#drop')&&$('#drop').classList.remove('over'));
-document.addEventListener('drop',e=>{if(e.target.closest&&e.target.closest('#drop')){e.preventDefault();$('#drop').classList.remove('over');addFiles(e.dataTransfer.files)}});
+const hasF=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
+addEventListener('dragover',e=>{if(!hasF(e))return;e.preventDefault();if(S.v=='upload'&&$('#drop'))$('#drop').classList.add('over')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget&&$('#drop'))$('#drop').classList.remove('over')});
+addEventListener('drop',e=>{if(!hasF(e))return;e.preventDefault(); /* a file dropped just outside the box must not navigate away from the app */
+ const d=$('#drop');d&&d.classList.remove('over');if(S.v=='upload')addFiles(e.dataTransfer.files)});
 
 /* ---------- upload queue: 3 MB chunks via resumable session, runs in background ---------- */
-const uqHtml=()=>S.up.length?S.up.map((u,i)=>`<div class="u"><div>${esc(u.f.name)} <span class="mu">${fmt(u.f.size)}</span></div><div class="pb"><i style="width:${Math.round(u.p*100)}%"></i></div><div class="mu">${{q:'Waiting…',up:'Uploading '+Math.round(u.p*100)+'%',ok:'✓ Added to your album',dup:'Already in the album — skipped',err:'✗ '+u.e}[u.st]} ${u.st=='err'?`<button class="lnk" data-retry="${i}">Try again</button>`:''}</div></div>`).join(''):'';
+const uqHtml=()=>S.up.length?S.up.map((u,i)=>`<div class="u"><div>${esc(u.f.name)} <span class="mu">${fmt(u.f.size)}</span></div><div class="pb"><i style="width:${Math.round(u.p*100)}%"></i></div><div class="mu">${{q:'Waiting…',up:'Uploading '+Math.round(u.p*100)+'%',ok:'✓ Added to your album',dup:'Already in the album — skipped',err:'✗ '+esc(u.e)}[u.st]} ${u.st=='err'&&!u.fatal?`<button class="lnk" data-retry="${i}">Try again</button>`:''}</div></div>`).join(''):'';
 const drawUp=()=>{const q=$('#uq');if(q)q.innerHTML=uqHtml()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-retry]');if(b){const u=S.up[+b.dataset.retry];u.st='q';u.p=0;drawUp();pump()}});
-function addFiles(fs){const max=(+S.cfg.MaxMB||500)*1048576,cat=($('#ucat')||{}).value||'uncat';
- [...fs].forEach(f=>{const u={f,cat,p:0,st:'q'};if(!/^(image|video)\//.test(f.type)&&!/\.(jpe?g|jpe|jfif|png|webp|gif|bmp|tiff?|heic|heif|avif|mp4|mov|m4v|webm|3gp|mkv|avi)$/i.test(f.name)){u.st='err';u.e='Unsupported file type'}else if(f.size>max){u.st='err';u.e='Larger than '+S.cfg.MaxMB+' MB'}S.up.unshift(u)});drawUp();pump()}
+function addFiles(fs){const mx=+S.cfg.MaxMB||500,cat=($('#ucat')||{}).value,cid=!cat||cat=='__new'?'uncat':cat;
+ [...fs].forEach(f=>{const u={f,cat:cid,p:0,st:'q'};
+  if(!/^(image|video)\//.test(f.type)&&!/\.(jpe?g|jpe|jfif|png|webp|gif|bmp|tiff?|heic|heif|avif|mp4|mov|m4v|webm|3gp|mkv|avi)$/i.test(f.name)){u.st='err';u.fatal=1;u.e='Unsupported file type'}
+  else if(!f.size){u.st='err';u.fatal=1;u.e='The file is empty'}
+  else if(f.size>mx*1048576){u.st='err';u.fatal=1;u.e='Larger than '+mx+' MB'}
+  else if(S.m.some(m=>m.name==f.name&&m.size==f.size)||S.up.some(x=>x.st!='err'&&x.f.name==f.name&&x.f.size==f.size)){u.st='dup';u.p=1}
+  S.up.unshift(u)});drawUp();pump()}
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 let pumping=0;
-async function pump(){if(pumping)return;pumping=1;let u;while(u=S.up.slice().reverse().find(x=>x.st=='q')){u.st='up';drawUp();
- try{const s=await retry(()=>api('uStart',{name:u.f.name,mime:u.f.type,size:u.f.size}));if(s.dup){u.st='dup';u.p=1;drawUp();continue}
-  let pos=0,r;while(pos<u.f.size){const e=Math.min(pos+CH,u.f.size),data=await b64(u.f.slice(pos,e));r=await retry(()=>api('uPut',{url:s.url,s:pos,e,total:u.f.size,data,cat:u.cat}));pos=e;u.p=pos/u.f.size;drawUp()}
-  if(r&&r.item){S.m.unshift(r.item);S.ver=r.ver;prep();save()}u.st='ok';u.p=1;toast('Added '+u.f.name)}
- catch(e){u.st='err';u.e=e.message}drawUp()}pumping=0;if(S.v=='home'||S.v=='gallery')render()}
+async function pump(){if(pumping)return;pumping=1;let u,did=0;
+ while(u=S.up.slice().reverse().find(x=>x.st=='q')){u.st='up';u.p=0;drawUp();
+  try{const s=await retry(()=>api('uStart',{name:u.f.name,mime:u.f.type,size:u.f.size}));if(s.dup){u.st='dup';u.p=1;drawUp();continue}
+   let pos=0,r=null;while(pos<u.f.size){const e=Math.min(pos+CH,u.f.size),data=await b64(u.f.slice(pos,e));r=await retry(()=>api('uPut',{url:s.url,s:pos,e,total:u.f.size,data,cat:u.cat}));pos=e;u.p=pos/u.f.size;drawUp()}
+   if(!r||!r.done||!r.item)throw Error('Upload did not finish. Please try again.');
+   const it=r.item,old=S.byId[it.id];if(old)Object.assign(old,it);else S.m.unshift(it);S.ver=r.ver;prep();save();u.st='ok';u.p=1;did=1;toast('Added '+u.f.name)}
+  catch(e){u.st='err';u.e=e.message=='AUTH'?'Session expired — sign in, then tap Try again':e.message;
+   if(e.message=='AUTH')S.up.forEach(x=>{if(x.st=='q'){x.st='err';x.e=u.e}})}
+  drawUp()}
+ pumping=0;if(did&&!$('#vw').classList.contains('on')&&(S.v=='home'||S.v=='gallery'))render()}
+addEventListener('beforeunload',e=>{if(pumping){e.preventDefault();e.returnValue=''}});
 
 /* ---------- viewer + slideshow ---------- */
 let W={l:[],i:0,t:0,u:'',ss:0,sp:5,tr:'fade',info:0,to:0,au:null};
-function openV(l,i){W.l=S.lists[l];W.i=i;$('#vw').className='on';document.body.style.overflow='hidden';show()}
-function closeV(){W.ss=0;stopSS();W.t++;URL.revokeObjectURL(W.u);$('#vw').className='';$('#vw').innerHTML='';document.body.style.overflow='';render()}
+const PSZ=Math.min(1600,Math.max(800,Math.ceil(Math.max(screen.width,screen.height)*(devicePixelRatio||1)/400)*400)),pv=new Map();
+function preview(id){if(pv.has(id))return pv.get(id);const k='/p'+PSZ+id,p=(async()=>{try{const r=await(await caches.open('fm-pv')).match(k);if(r)return r.text()}catch(e){}
+ const u=await retry(()=>api('preview',{id,sz:PSZ}));try{const c=await caches.open('fm-pv');await c.put(k,new Response(u));const ks=await c.keys();if(ks.length>60)await c.delete(ks[0])}catch(e){}return u})();
+ pv.set(id,p);p.catch(()=>pv.delete(id));if(pv.size>12)pv.delete(pv.keys().next().value);return p}
+function warm(){const n=W.l.length;if(n>1)[1,2,-1].forEach(d=>{const x=W.l[(W.i+d+n)%n];if(x.type=='image')preview(x.id).catch(()=>{})})}
+function openV(l,i){W.l=S.lists[l];W.i=i;W.info=0;$('#vw').className='on';document.body.style.overflow='hidden';pushL();show()}
+function hideV(){W.ss=0;stopSS();W.t++;W.info=0;URL.revokeObjectURL(W.u);$('#vw').className='';$('#vw').innerHTML='';document.body.style.overflow='';render()}
+function closeV(){const n=1+(W.info?1:0);hideV();popL(n)}
 function stopSS(){clearTimeout(W.to);if(W.au){W.au.pause();W.au=null}}
-function step(d){let n=W.i,k=W.l.length;do{n=(n+d+k)%k;k--}while(W.ss&&W.l[n].type=='video'&&k>0);W.i=n;show()}
+function step(d){let n=W.i,k=W.l.length;do{n=(n+d+W.l.length)%W.l.length;k--}while(W.ss&&W.l[n].type=='video'&&k>0);W.i=n;show()}
 async function show(){const m=W.l[W.i],t=++W.t;clearTimeout(W.to);URL.revokeObjectURL(W.u);W.u='';
- $('#vw').innerHTML=`<div class="vtop"><span class="vn">${esc(m.name)}</span><span class="vb">${W.ss?`<select data-vs="sp"><option value="3">3s</option><option value="5">5s</option><option value="8">8s</option><option value="12">12s</option></select><select data-vs="tr"><option value="fade">Fade</option><option value="zoom">Slow zoom</option><option value="slide">Slide</option></select>`:''}<button data-v="fav" aria-label="Favorite">${m.fav?'♥':'♡'}</button><button data-v="dl" aria-label="Download">⬇</button><button data-v="info" aria-label="Details">ℹ</button>${S.role=='admin'?`<button data-v="star" aria-label="Feature on home">${m.feat?'★':'☆'}</button><button data-v="del" aria-label="Delete">🗑</button>`:''}<button data-v="ss" aria-label="Slideshow">${W.ss?'⏸':'▶ Slideshow'}</button><button data-v="x" aria-label="Close">✕</button></span></div><div class="stage" id="st"><div class="ld">Loading…</div></div><button class="nv p" data-v="p" aria-label="Previous">‹</button><button class="nv n" data-v="n" aria-label="Next">›</button>${W.info?infoHtml(m):''}`;
+ $('#vw').className='on'+(W.info?' hasinfo':'');
+ $('#vw').innerHTML=`<div class="vtop"><span class="vn">${esc(m.name)}</span><span class="vb">${W.ss?`<select data-vs="sp"><option value="3">3s</option><option value="5">5s</option><option value="8">8s</option><option value="12">12s</option></select><select data-vs="tr"><option value="fade">Fade</option><option value="zoom">Slow zoom</option><option value="slide">Slide</option></select>`:''}<button data-v="fav" aria-label="Favorite">${m.fav?'♥':'♡'}</button><button data-v="dl" aria-label="Download">⬇</button><button data-v="info" aria-label="Details">ℹ</button>${S.role=='admin'?`<button data-v="star" aria-label="Feature on home">${m.feat?'★':'☆'}</button><button data-v="del" aria-label="Delete">🗑</button>`:''}${W.l.some(x=>x.type=='image')?`<button data-v="ss" aria-label="Slideshow">${W.ss?'⏸':'▶ Slideshow'}</button>`:''}<button data-v="x" aria-label="Close">✕</button></span></div><div class="stage" id="st"><div class="ld">Loading…</div></div><button class="nv p" data-v="p" aria-label="Previous">‹</button><button class="nv n" data-v="n" aria-label="Next">›</button>${W.info?infoHtml(m):''}`;
  if(W.ss){$('[data-vs=sp]').value=W.sp;$('[data-vs=tr]').value=W.tr}
+ if(m.type!='video'&&tm[m.id])$('#st').innerHTML=`<img class="ph" src="${tm[m.id]}" alt="">`; /* instant blurred placeholder from the cached thumbnail */
  try{if(m.type=='video'){const b=await getBlob(m,p=>{const l=$('.ld');if(t==W.t&&l)l.textContent='Loading video '+Math.round(p*100)+'%'});if(t!=W.t)return;W.u=URL.createObjectURL(b);$('#st').innerHTML=`<video src="${W.u}" controls autoplay playsinline></video>`;if(W.ss)$('video').onended=()=>step(1)}
-  else{const u=await retry(()=>api('preview',{id:m.id}));if(t!=W.t)return;$('#st').innerHTML=`<img class="a-${W.ss?W.tr:'fade'}" src="${u}" alt="${esc(m.name)}">`;if(W.ss)W.to=setTimeout(()=>step(1),W.sp*1000)}}
+  else{const u=await preview(m.id);if(t!=W.t)return;const el=new Image();el.className='a-'+(W.ss?W.tr:'fade');el.alt=m.name;el.src=u;try{await el.decode()}catch(e){}if(t!=W.t)return;$('#st').replaceChildren(el);warm();if(W.ss)W.to=setTimeout(()=>step(1),W.sp*1000)}}
  catch(e){if(t==W.t)$('#st').innerHTML='<div class="ld">This memory could not be loaded.<br><br><button data-v="r">Try again</button></div>'}}
-const infoHtml=m=>`<aside id="info"><h3>Details</h3><dl><dt>File name</dt><dd>${esc(m.name)}</dd><dt>Type</dt><dd>${esc(m.mime||m.type)}</dd><dt>Size</dt><dd>${fmt(m.size)}</dd><dt>Taken</dt><dd>${dstr(m.taken||m.created)}</dd><dt>Added</dt><dd>${dstr(m.created)}</dd><dt>Albums</dt><dd>${esc(cn(m))||'—'}</dd></dl><label>Caption<textarea id="dc" rows="3" placeholder="Add a few words about this moment">${esc(m.desc)}</textarea></label><button class="pri" data-v="cap">Save caption</button></aside>`;
+const chipsH=m=>{const a=String(m.cat).split(',');return S.c.filter(c=>c.id!='uncat').map(c=>`<button class="chip${a.includes(c.id)?' on':''}" data-chip="${c.id}">${esc(c.icon)} ${esc(c.name)}</button>`).join('')+'<button class="chip" data-chip="__new">＋ New album</button>'};
+const infoHtml=m=>`<aside id="info"><div class="ih"><h3>Details</h3><button data-v="info">Close ✕</button></div><b>Albums</b><div class="chips" id="chips">${chipsH(m)}</div><span class="mu" style="font-size:12px">Tap an album to add or remove this ${m.type=='video'?'video':'photo'}.</span><dl><dt>File name</dt><dd>${esc(m.name)}</dd><dt>Type</dt><dd>${esc(m.mime||m.type)}</dd><dt>Size</dt><dd>${fmt(m.size)}</dd><dt>Taken</dt><dd>${dstr(m.taken||m.created)}</dd><dt>Added</dt><dd>${dstr(m.created)}</dd></dl><label>Caption<textarea id="dc" rows="3" placeholder="Add a few words about this moment">${esc(m.desc)}</textarea></label><button class="pri" data-v="cap">Save caption</button></aside>`;
+async function chip(id){const m=W.l[W.i];if(id=='__new'){id=await quickNew();if(!id)return}
+ const a=String(m.cat).split(',').filter(x=>x&&x!='uncat'),n=a.includes(id)?a.filter(x=>x!=id):a.concat(id),old=m.cat;m.cat=n.join(',')||'uncat';$('#chips').innerHTML=chipsH(m);
+ try{await patch([m.id],{cat:m.cat})}catch(e){m.cat=old;$('#chips').innerHTML=chipsH(m);toast(e.message,1)}}
 async function vAct(a){const m=W.l[W.i];
  if(a=='x')closeV();else if(a=='p')step(-1);else if(a=='n')step(1);else if(a=='r')show();
  else if(a=='dl')dl(m);
  else if(a=='fav'){await fav(m.id);show()}
  else if(a=='star'){try{await patch([m.id],{feat:m.feat?'':'1'});show()}catch(e){toast(e.message,1)}}
- else if(a=='info'){W.info=!W.info;show()}
+ else if(a=='info'){if(W.info){W.info=0;popL()}else{W.info=1;pushL()}show()}
  else if(a=='cap'){try{await patch([m.id],{desc:$('#dc').value});toast('Caption saved')}catch(e){toast(e.message,1)}}
  else if(a=='ss'){W.ss=!W.ss;if(W.ss){if(S.cfg.MusicUrl){W.au=new Audio(S.cfg.MusicUrl);W.au.loop=true;W.au.play().catch(()=>{})}if(m.type=='video')return step(1)}else stopSS();show()}
  else if(a=='del'){if(await remove([m.id])){W.l=W.l.filter(x=>x.id!=m.id);if(!W.l.length)return closeV();W.i=Math.min(W.i,W.l.length-1);show()}}}
 document.addEventListener('change',e=>{const s=e.target.dataset.vs;if(s){W[s]=e.target.value;if(s=='sp'){W.sp=+e.target.value;clearTimeout(W.to);W.to=setTimeout(()=>step(1),W.sp*1000)}}});
-document.addEventListener('click',e=>{if(e.target.matches('.stage img'))e.target.classList.toggle('zm')});
-document.addEventListener('keydown',e=>{if(!$('#vw').classList.contains('on'))return;if(e.key=='Escape')closeV();else if(e.key=='ArrowRight')step(1);else if(e.key=='ArrowLeft')step(-1)});
+document.addEventListener('click',e=>{if(e.target.matches('.stage img:not(.ph)'))e.target.classList.toggle('zm')});
+document.addEventListener('keydown',e=>{if(!$('#vw').classList.contains('on')||$('#md').style.display=='grid')return;if(e.key=='Escape')closeV();else if(e.key=='ArrowRight')step(1);else if(e.key=='ArrowLeft')step(-1)});
 let tx=0;$('#vw').addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
-$('#vw').addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>70&&!$('.stage img.zm'))step(d<0?1:-1)});
+$('#vw').addEventListener('touchend',e=>{if(e.target.closest('#info')||$('.stage img.zm'))return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>70)step(d<0?1:-1)});
 
 /* ---------- boot ---------- */
 document.documentElement.dataset.t=localStorage.fmTh||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
 try{const c=JSON.parse(localStorage.fmC||'null');if(c&&tok){Object.assign(S,{m:c.m,c:c.c,ver:c.ver,cfg:c.cfg});prep();$('#appn').textContent=S.cfg.AppName||'Family Memories'}}catch(e){}
+{const h0=location.hash.slice(1)||'home';history.replaceState({d:0},'','#home');if(h0!='home')history.pushState({d:1},'','#'+h0)}
 let lastLoad=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok&&Date.now()-lastLoad>3e5){lastLoad=Date.now();start()}});
 if(tok){render();start()}else{render();lock()}
 </script>
