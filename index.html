@@ -36,6 +36,7 @@ section{margin:28px 0}h2{font-size:22px;margin-bottom:12px}
 .play{position:absolute;inset:0;margin:auto;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center;font-size:16px;pointer-events:none}
 .fav{position:absolute;top:6px;right:6px;width:32px;height:32px;padding:0;border-radius:50%;background:rgba(255,255,255,.85);color:#c0392b;box-shadow:none}
 .chk{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.9);color:var(--ac);display:grid;place-items:center;font-weight:700}
+.card.nt::before{content:'🖼️';position:absolute;inset:0;display:grid;place-items:center;font-size:34px;opacity:.45}
 .card.sel{outline:3px solid var(--ac);outline-offset:-3px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 16px}.bar input{flex:1;min-width:150px}
 .empty{text-align:center;padding:56px 16px;color:var(--mu);grid-column:1/-1}.empty .big{font-size:56px}.empty h3{color:var(--ink);margin:8px 0}
@@ -83,7 +84,7 @@ section{margin:28px 0}h2{font-size:22px;margin-bottom:12px}
 <div id="selbar"></div><div id="toasts"></div><div id="lock"></div><div id="vw"></div><div id="md"></div>
 <script>
 /* ============ ONE-TIME SETUP: paste your deployed Apps Script Web App URL (ends with /exec). Everything else loads from the Settings sheet. ============ */
-const API='https://script.google.com/macros/s/AKfycbxZEqY10eNG7T9RMX7bRXF6xGwv7QKzLf7XUueqb2tUDM6tR2nid9wd5RBvRI2-prd-1w/exec';
+const API='PASTE_YOUR_WEB_APP_URL_HERE';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -92,18 +93,21 @@ const TABS=[['home','🏠','Home'],['gallery','🖼️','Memories'],['albums','�
 const CH=3145728,PAGE=48;
 let tok=localStorage.fmT||'',S={m:[],c:[],cfg:{},ver:'',role:'',q:'',ty:'image',cat:'',fav:0,v:'home',sel:new Set(),selMode:0,n:PAGE,lists:{},up:[],lk:''};
 const fmt=b=>b>1e9?(b/1e9).toFixed(2)+' GB':b>1e6?(b/1e6).toFixed(1)+' MB':(b?Math.max(1,Math.round(b/1e3)):0)+' KB';
-const dt=m=>m.taken||m.created,dstr=s=>s?new Date(s).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'—';
+const dt=m=>m.taken||m.created||'',dstr=s=>s?new Date(s).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'—';
 const cn=m=>String(m.cat||'').split(',').map(i=>(S.c.find(c=>c.id==i)||{}).name).filter(Boolean).join(', ');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function retry(f,n=3){for(let i=0;;i++){try{return await f()}catch(e){if(i>=n-1||e.message=='AUTH'||(e.srv&&!/Service|Server|timed|Exceeded|failed|Drive|Could not|Try again/i.test(e.message)))throw e;await sleep(700*(i+1))}}}
+const TRANS=/Service|Server|timed|Exceeded|failed|Drive|Could not|Try again|damaged/i;
+async function retry(f,n=3){for(let i=0;;i++){try{return await f()}catch(e){if(i>=n-1||e.message=='AUTH'||(e.srv&&!TRANS.test(e.message)))throw e;await sleep(700*(i+1))}}}
 function toast(t,bad,keep){const d=document.createElement('div');d.className='toast'+(bad?' bad':'');d.textContent=t;$('#toasts').append(d);if(!keep)setTimeout(()=>d.remove(),3800);return d}
-async function api(a,d={}){
+async function api(a,d={},ms=120000){ // every call has a time limit, so a stalled connection becomes a retryable error instead of hanging the queue
  if(API.startsWith('PASTE'))throw Error('Add your Web App URL at the top of index.html');
- const r=await fetch(API,{method:'POST',body:JSON.stringify({a,t:tok,...d})}),j=await r.json();
+ const ac=new AbortController(),tt=setTimeout(()=>ac.abort(),ms);let j;
+ try{const r=await fetch(API,{method:'POST',body:JSON.stringify({a,t:tok,...d}),signal:ac.signal});j=await r.json()}
+ catch(e){throw Error(e.name=='AbortError'?'The connection timed out. Try again.':e instanceof SyntaxError?'The server gave an unexpected answer. Try again.':e.message)}finally{clearTimeout(tt)}
  if(!j.ok){if(j.err==='AUTH')lock('Your session expired. Please sign in again.');const er=Error(j.err);er.srv=1;throw er}return j.d}
 
 /* ---------- sign in ---------- */
-function lock(msg){tok='';localStorage.removeItem('fmT');const l=$('#lock');l.style.display='grid';
+function lock(msg){tok='';localStorage.removeItem('fmT');const l=$('#lock');if(l.style.display=='grid')return;l.style.display='grid';
  l.innerHTML=`<div class="dlg"><h1>🏡 ${esc(S.cfg.AppName||'Family Memories')}</h1><p class="mu">Enter the family passcode to open the album.</p><input id="pw" type="password" autocomplete="current-password" placeholder="Passcode"><button class="pri" id="go">Open album</button><p id="le" class="mu">${esc(msg||'')}</p></div>`;
  const go=async()=>{try{const r=await api('login',{pw:$('#pw').value});tok=r.t;localStorage.fmT=tok;l.style.display='none';start()}catch(e){$('#le').textContent=e.message=='Wrong passcode'?'That passcode didn’t work. Try again.':e.message}};
  $('#go').onclick=go;$('#pw').addEventListener('keydown',e=>{if(e.key=='Enter')go()});$('#pw').focus()}
@@ -116,13 +120,13 @@ function start(){load().catch(e=>toast(e.message,1))}
 
 /* ---------- thumbnails: lazy, batched, cached in the browser (Cache API) ---------- */
 const tq=new Set(),tm={},TR={};let tt,busy=0;
-const cp=window.caches?caches.open('fm-th'):Promise.reject();
+const cp=window.caches?caches.open('fm-th'):Promise.reject();cp.catch(()=>{});
 const cget=async id=>{try{const r=await(await cp).match('/'+id);return r?r.text():''}catch{return''}};
 const cput=(id,u)=>cp.then(c=>c.put('/'+id,new Response(u))).catch(()=>{});
 const paint=(id,u)=>$$('img[data-id="'+id+'"]').forEach(i=>{i.src=u;i.classList.add('ok')});
 async function want(img){const id=img.dataset.id,u=tm[id]||await cget(id);if(u){tm[id]=u;return paint(id,u)}tq.add(id);clearTimeout(tt);tt=setTimeout(flush,60)}
 async function flush(){if(busy||!tq.size)return;busy=1;const ids=[...tq].slice(0,12);ids.forEach(i=>tq.delete(i));
- try{const r=await api('thumbs',{ids});for(const id in r){tm[id]=r[id];paint(id,r[id]);cput(id,r[id])}ids.filter(i=>!r[i]).forEach(i=>{const k=TR[i]=(TR[i]||0)+1;if(k<4)setTimeout(()=>{tq.add(i);flush()},7000*k)})}catch(e){}busy=0;flush()} /* new uploads: Drive makes thumbnails a few seconds late, so ask again */
+ try{const r=await api('thumbs',{ids});for(const id in r){tm[id]=r[id];paint(id,r[id]);cput(id,r[id])}ids.filter(i=>!r[i]).forEach(i=>{const k=TR[i]=(TR[i]||0)+1;if(k<4)setTimeout(()=>{tq.add(i);flush()},7000*k);else $$('.card[data-id="'+i+'"]').forEach(c=>c.classList.add('nt'))})}catch(e){}busy=0;flush()} /* new uploads: Drive makes thumbnails a few seconds late, so ask again */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);want(e.target)}}),{rootMargin:'800px'});
 const mo=new IntersectionObserver(es=>{if(es[0].isIntersecting)more()},{rootMargin:'600px'});
 function after(){$$('img[data-id]:not(.ok)').forEach(i=>io.observe(i));mo.disconnect();const s=$('#more');if(s)mo.observe(s)}
@@ -131,7 +135,7 @@ function after(){$$('img[data-id]:not(.ok)').forEach(i=>io.observe(i));mo.discon
 const card=(m,l,i)=>`<div class="card${S.sel.has(m.id)?' sel':''}" data-id="${m.id}" data-l="${l}" data-i="${i}"><img data-id="${m.id}" alt="${esc(m.name)}">${m.type=='video'?'<span class="play">▶</span>':''}<button class="fav" data-fav="${m.id}" aria-label="Favorite">${m.fav?'♥':'♡'}</button>${S.selMode?`<span class="chk">${S.sel.has(m.id)?'✓':''}</span>`:''}<div class="cap">${esc(m.name)}</div></div>`;
 const empty=(t,p,g,b)=>`<div class="empty"><div class="big">📷</div><h3>${t}</h3><p>${p}</p>${g?`<button class="pri" data-go="${g}">${b}</button>`:''}</div>`;
 function row(t,L,l){if(!L.length)return'';S.lists[l]=L;return`<section><h2>${t}</h2><div class="hrow">${L.map((m,i)=>card(m,l,i)).join('')}</div></section>`}
-function filt(){const q=S.q.toLowerCase();return S.m.filter(m=>(!S.ty||m.type==S.ty)&&(!S.cat||String(m.cat).split(',').includes(S.cat))&&(!S.fav||m.fav)&&(!q||(m.name+' '+m.desc+' '+cn(m)+' '+dt(m).slice(0,4)+' '+MON[+dt(m).slice(5,7)-1]).toLowerCase().includes(q)))}
+function filt(){const q=S.q.toLowerCase();return S.m.filter(m=>(!S.ty||m.type==S.ty)&&(!S.cat||String(m.cat).split(',').includes(S.cat))&&(!S.fav||m.fav)&&(!q||(m.name+' '+m.desc+' '+cn(m)+' '+dt(m).slice(0,4)+' '+(MON[+dt(m).slice(5,7)-1]||'')).toLowerCase().includes(q)))}
 function chunk(L,a,b){return L.slice(a,b).map((m,i)=>{let h='';if(S.v=='timeline'){const k=dt(m).slice(0,7);if(k!=S.lk){S.lk=k;h=`<h3 class="mh">${MON[+k.slice(5)-1]||''} ${k.slice(0,4)}</h3>`}}return h+card(m,'g',a+i)}).join('')}
 function gridHtml(){const L=filt();S.lists.g=L;S.lk='';S.n=PAGE;return L.length?chunk(L,0,PAGE):empty(S.fav?'No favorites yet':S.q?'Nothing found':S.ty=='video'?'No videos here yet':'No photos here yet',S.fav?'Tap the heart on any photo or video to keep it close.':'Add new memories, or try another search.',S.fav?'':'upload','Add memories')}
 function more(){const L=S.lists.g;if(!L||S.n>=L.length||!$('#grid'))return;const a=S.n;S.n+=PAGE;$('#grid').insertAdjacentHTML('beforeend',chunk(L,a,S.n));after()}
@@ -144,7 +148,7 @@ function refreshGrid(){$('#grid').innerHTML=gridHtml();const s=$('#seg');if(s)s.
 const V={
  home(){const m=S.m;if(!m.length)return`<div class="grid">${empty('Your family album is ready','Upload your first photos and videos, or drop them into the Drive folder and press Sync.','upload','Add memories')}</div>`;
   const d=new Date(),od=m.filter(x=>{const t=new Date(dt(x));return t.getDate()==d.getDate()&&t.getMonth()==d.getMonth()&&t.getFullYear()<d.getFullYear()}),
-  ph=x=>x.type=='image',im=m.filter(ph).length,tot=m.reduce((a,x)=>a+x.size,0),rec=[...m].sort((a,b)=>b.created.localeCompare(a.created)),rnd=m.filter(ph).sort(()=>Math.random()-.5).slice(0,8);
+  ph=x=>x.type=='image',im=m.filter(ph).length,tot=m.reduce((a,x)=>a+x.size,0),rec=[...m].sort((a,b)=>(b.created||'').localeCompare(a.created||'')),rnd=m.filter(ph).sort(()=>Math.random()-.5).slice(0,8);
   return`<div class="hero"><h1>Welcome home</h1><p>${im} photos, ${m.length-im} videos, ${fmt(tot)} of family memories.</p></div>`+
   row('Featured',m.filter(x=>x.feat),'f')+row('On this day',od,'od')+row('New photos',rec.filter(ph).slice(0,10),'new')+row('New videos',rec.filter(x=>!ph(x)).slice(0,10),'nv')+
   row('Rediscover <button class="lnk" data-act="shuffle">Shuffle</button>',rnd,'rnd')},
@@ -154,7 +158,7 @@ const V={
  albums(){const t=S.c.map(c=>{const L=S.m.filter(m=>String(m.cat).split(',').includes(c.id)),f=L.find(m=>m.type=='image')||L[0],v=L.filter(m=>m.type=='video').length;
   return`<div class="tile"><div class="card" data-go="gallery/${c.id}">${f?`<img data-id="${f.id}" alt="">`:`<span class="em">${esc(c.icon)}</span>`}</div><div class="meta">${esc(c.icon)} ${esc(c.name)}</div><div class="mu">${L.length-v} photos${v?`, ${v} videos`:''}</div>${S.role=='admin'&&c.id!='uncat'?`<div class="adm"><button data-act="editcat" data-id="${c.id}" aria-label="Rename">✎</button><button data-act="delcat" data-id="${c.id}" aria-label="Delete album">✕</button></div>`:''}</div>`}).join('');
   return`<h2>Albums</h2><div class="bar"><button class="pri" data-act="newcat">+ New album</button></div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))"><div class="tile"><div class="card" data-go="gallery"><span class="em">🖼️</span></div><div class="meta">All memories</div><div class="mu">${S.m.length} items</div></div>${t}</div>`},
- upload(){return`<h2>Add memories</h2><label class="drop" id="drop"><input type="file" id="fi" multiple accept="image/*,video/*,.heic,.mov" hidden><span class="big">☁️</span><b>Drop photos and videos here</b><span class="mu">or tap to choose · JPG, PNG, WEBP, HEIC, MP4, MOV · up to ${esc(S.cfg.MaxMB||500)} MB each</span></label><div class="bar"><label>Add to album <select id="ucat" data-alb>${albOpts('uncat')}</select></label></div><div id="uq">${uqHtml()}</div><p class="mu">You can keep browsing while files upload.</p>`},
+ upload(){return`<h2>Add memories</h2><label class="drop" id="drop"><input type="file" id="fi" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,video/*,.heic,.heif,.jpg,.jpeg,.png,.webp,.mov,.mp4" hidden><span class="big">☁️</span><b>Drop photos and videos here</b><span class="mu">or tap to choose · JPG, PNG, WEBP, HEIC, MP4, MOV · up to ${esc(S.cfg.MaxMB||500)} MB each</span></label><div class="bar"><label>Add to album <select id="ucat" data-alb>${albOpts('uncat')}</select></label></div><div id="uq">${uqHtml()}</div><p class="mu">You can keep browsing while files upload.</p>`},
  settings(){const im=S.m.filter(m=>m.type=='image').length,adm=S.role=='admin';return`<h2>Settings</h2>
  <div class="panel"><h3>Storage</h3><p>${im} photos, ${S.m.length-im} videos, ${fmt(S.m.reduce((a,m)=>a+m.size,0))} in the family folder.</p></div>
  <div class="panel"><h3>Google Drive sync</h3><p class="mu">Last sync: ${S.cfg.LastSync?new Date(S.cfg.LastSync).toLocaleString():'never'}. Files added straight to the Drive folder show up automatically.</p><div>${adm?'<button class="pri" data-act="sync">Sync now</button> ':''}${S.cfg.FolderLink?`<a href="${esc(S.cfg.FolderLink)}" target="_blank" rel="noopener">Open Drive folder</a>`:''}</div></div>
@@ -180,7 +184,8 @@ addEventListener('popstate',()=>{if(UP){UP--;return}const n=(history.state&&hist
 
 /* ---------- selection ---------- */
 function selbar(){const b=$('#selbar'),n=S.sel.size;b.className=S.selMode?'on':'';if(!S.selMode)return;
- b.innerHTML=`<b>${n} selected</b><button data-act="dlsel">⬇ Download</button><button data-act="movesel">📁 Add to album</button>${S.role=='admin'?'<button class="dng" data-act="delsel">🗑 Delete</button>':''}<button data-act="cancelsel">Cancel</button>`}
+ b.innerHTML=`<b>${n} selected</b><button data-act="selall">${(S.lists.g||[]).length&&n>=(S.lists.g||[]).length?'Clear':'Select all'}</button><button data-act="dlsel"${n?'':' disabled'}>⬇ Download</button>${canSend?`<button data-act="sendsel"${n?'':' disabled'}>📤 Send</button>`:''}<button data-act="movesel"${n?'':' disabled'}>📁 Albums</button>${S.role=='admin'?`<button class="dng" data-act="delsel"${n?'':' disabled'}>🗑 Delete</button>`:''}<button data-act="cancelsel">Cancel</button>`}
+function paintSel(){$$('.card[data-id]').forEach(c=>{const on=S.sel.has(c.dataset.id);c.classList.toggle('sel',on);const k=c.querySelector('.chk');if(k)k.textContent=on?'✓':''});selbar()}
 function tog(id,el){S.sel.has(id)?S.sel.delete(id):S.sel.add(id);el.classList.toggle('sel');const c=el.querySelector('.chk');if(c)c.textContent=S.sel.has(id)?'✓':'';selbar()}
 
 /* ---------- dialogs ---------- */
@@ -196,26 +201,46 @@ async function catForm(c){const el=await dlg(c?'Edit album':'New album',`<input 
  if(!el)return;try{S.c=(await api('catSave',{id:c&&c.id,name:el.querySelector('#cn').value,icon:el.querySelector('#ci').value,desc:el.querySelector('#cd').value})).cats;save();render();toast('Album saved')}catch(e){toast(e.message,1)}}
 
 /* ---------- actions ---------- */
-async function patch(ids,set){const r=await api('upd',{ids,set});ids.forEach(i=>Object.assign(S.byId[i],set));S.ver=r.ver;save()}
+const adopt=r=>{if(r&&r.ver&&(!S.ver||r.prev===S.ver))S.ver=r.ver}; /* if someone else changed things meanwhile, keep the old version so the next refresh fetches their changes */
+async function patch(ids,set){const r=await api('upd',{ids,set});ids.forEach(i=>Object.assign(S.byId[i],set));adopt(r);save()}
 async function fav(id){const m=S.byId[id],v=m.fav?'':'1';m.fav=v;$$('[data-fav="'+id+'"]').forEach(b=>b.textContent=v?'♥':'♡');
  try{await patch([id],{fav:v});if(S.fav&&!v)render()}catch(e){m.fav=v?'':'1';toast('Could not update favorite',1)}}
 async function remove(ids){const el=await dlg(`Delete ${ids.length} item${ids.length>1?'s':''}?`,'They will be moved to the Google Drive trash. This removes them for the whole family.','Delete','dng');if(!el)return false;
- try{const r=await api('del',{ids});const gone=new Set(r.deleted);S.m=S.m.filter(m=>!gone.has(m.id));gone.forEach(i=>{delete tm[i];cp.then(c=>c.delete('/'+i)).catch(()=>{})});S.ver=r.ver;prep();save();S.sel.clear();toast(`Deleted ${gone.size} item${gone.size>1?'s':''}`);if(gone.size<ids.length)toast('Some files could not be deleted',1);return true}catch(e){toast(e.message,1);return false}}
+ try{const r=await api('del',{ids});const gone=new Set(r.deleted);S.m=S.m.filter(m=>!gone.has(m.id));gone.forEach(i=>{delete tm[i];cp.then(c=>c.delete('/'+i)).catch(()=>{})});adopt(r);prep();save();S.sel.clear();toast(`Deleted ${gone.size} item${gone.size>1?'s':''}`);if(gone.size<ids.length)toast('Some files could not be deleted',1);return true}catch(e){toast(e.message,1);return false}}
 async function getBlob(m,on){const parts=[];let pos=0;while(pos<m.size){const e=Math.min(pos+CH,m.size),b=await retry(()=>api('chunk',{id:m.id,s:pos,e})),bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);parts.push(a);pos+=a.length;on&&on(pos/m.size)}return new Blob(parts,{type:m.mime||''})}
-async function dl(m){const t=toast('Downloading '+m.name+'…',0,1);try{const b=await getBlob(m,p=>t.textContent=`Downloading ${m.name} ${Math.round(p*100)}%`),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=m.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);t.textContent='Downloaded '+m.name;setTimeout(()=>t.remove(),2500)}catch(e){t.remove();toast('Download failed: '+m.name,1)}}
+async function dl(m){const t=toast('Downloading '+m.name+'…',0,1);try{const b=await getBlob(m,p=>t.textContent=`Downloading ${m.name} ${Math.round(p*100)}%`),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=m.name;a.style.display='none';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},6e4);t.textContent='Downloaded '+m.name;setTimeout(()=>t.remove(),2500)}catch(e){t.remove();toast('Download failed: '+m.name,1)}}
+/* ---------- send to another device (Bluetooth / Quick Share / AirDrop) through the phone's own share sheet ---------- */
+const canSend=!!(navigator.share&&navigator.canShare);
+async function sendFiles(L){L=L.filter(Boolean);if(!L.length)return;const tot=L.reduce((a,m)=>a+m.size,0);
+ if(tot>150*1048576)return toast('That is '+fmt(tot)+' — too big to send at once. Pick fewer files, or use Download.',1);
+ const t=toast('Getting ready to send…',0,1),files=[];
+ try{for(let i=0;i<L.length;i++){const m=L[i],b=await getBlob(m,p=>t.textContent=`Preparing ${i+1} of ${L.length} · ${Math.round(p*100)}%`);files.push(new File([b],m.name,{type:m.mime||b.type||'application/octet-stream'}))}}
+ catch(e){t.remove();return toast('Could not prepare the files. Try again.',1)}
+ t.remove();if(!navigator.canShare({files}))return toast('This device cannot send these files directly — use Download instead.',1);
+ /* browsers only open the share sheet right after a fresh tap, and preparing large files takes a while → one more tap */
+ const md=$('#md');mdRes=null;pushL();md.style.display='grid';
+ md.innerHTML=`<div class="dlg"><h2>Ready to send</h2><p>${files.length} file${files.length>1?'s':''} · ${fmt(tot)}. Tap below, then choose <b>Bluetooth</b>, Quick Share / Nearby Share, AirDrop or any app.</p><button class="pri" id="shb">📤 Choose how to send</button><div class="dbtn"><button data-d="0">Close</button></div></div>`;
+ const done=()=>{closeMd(null);popL()};
+ md.onclick=e=>{if(e.target===md||e.target.closest('[data-d]'))done()};
+ $('#shb').onclick=async()=>{try{await navigator.share({files,title:files.length>1?'Family memories':files[0].name});toast('Sent');done()}catch(e){if(e.name!='AbortError')toast('Could not open the share sheet — use Download instead.',1)}}}
 async function act(a,b){
  if(a=='shuffle')render();
  else if(a=='selmode'){S.selMode=!S.selMode;S.sel.clear();render()}
  else if(a=='cancelsel'){S.selMode=0;S.sel.clear();render()}
+ else if(a=='sendsel')sendFiles([...S.sel].map(i=>S.byId[i]));
  else if(a=='dlsel'){for(const id of [...S.sel])await dl(S.byId[id])}
  else if(a=='delsel'){if(await remove([...S.sel])){S.selMode=0;render()}}
- else if(a=='movesel'){const el=await dlg('Add to album',`<select id="mc">${catOpts('uncat')}</select><input id="mn" placeholder="…or type a new album name">`,'Add');if(!el)return;
-  try{const nn=el.querySelector('#mn').value.trim(),cid=nn?await mkAlbum(nn):el.querySelector('#mc').value,ids=[...S.sel],r=await api('upd',{ids,add:cid});
-   ids.forEach(i=>{const m=S.byId[i],a=String(m.cat).split(',').filter(x=>x&&x!='uncat');if(!a.includes(cid))a.push(cid);m.cat=a.join(',')});S.ver=r.ver;save();toast('Added to album');S.selMode=0;S.sel.clear();render()}catch(e){toast(e.message,1)}}
+ else if(a=='selall'){const L=S.lists.g||[];if(S.sel.size>=L.length&&L.length)S.sel.clear();else L.forEach(m=>S.sel.add(m.id));paintSel()}
+ else if(a=='movesel'){const el=await dlg(`Albums for ${S.sel.size} item${S.sel.size>1?'s':''}`,`<label>Album <select id="mc">${catOpts()}</select></label><input id="mn" placeholder="…or type a new album name"><label><input type="radio" name="md" value="add" checked> Add to this album <span class="mu">(keep their other albums)</span></label><label><input type="radio" name="md" value="move"> Move to this album <span class="mu">(replace their albums)</span></label><label><input type="radio" name="md" value="rem"> Remove from this album</label>`,'Apply');if(!el)return;
+  try{const mode=el.querySelector('[name=md]:checked').value,nn=el.querySelector('#mn').value.trim(),ids=[...S.sel];let cid=el.querySelector('#mc').value;
+   if(nn){if(mode=='rem')return toast('Choose an existing album to remove from',1);cid=await mkAlbum(nn)}
+   const mv=mode=='move'||(mode=='add'&&cid=='uncat'),body=mv?{ids,set:{cat:cid}}:mode=='add'?{ids,add:cid}:{ids,rem:cid},r=await api('upd',body);
+   ids.forEach(i=>{const m=S.byId[i];if(!m)return;let a=String(m.cat).split(',').filter(x=>x&&x!='uncat');if(mv)a=[cid];else if(mode=='add'){if(!a.includes(cid))a.push(cid)}else a=a.filter(x=>x!=cid);m.cat=a.join(',')||'uncat'});
+   adopt(r);save();toast(mode=='rem'?'Removed from album':mv?'Moved to album':'Added to album');S.selMode=0;S.sel.clear();render()}catch(e){toast(e.message,1)}}
  else if(a=='newcat')catForm();
  else if(a=='editcat')catForm(S.c.find(c=>c.id==b.dataset.id));
  else if(a=='delcat'){const id=b.dataset.id,el=await dlg('Delete this album?',`<p>The photos stay safe. Move them to:</p><select id="to">${catOpts(id)}</select>`,'Delete album','dng');if(!el)return;
-  try{const r=await api('catDel',{id,to:el.querySelector('#to').value});S.ver=r.ver;await load();toast('Album deleted')}catch(e){toast(e.message,1)}}
+  try{const r=await api('catDel',{id,to:el.querySelector('#to').value});S.ver='';await load();toast('Album deleted')}catch(e){toast(e.message,1)}}
  else if(a=='sync'){const t=toast('Syncing with Google Drive…',0,1);try{const r=await api('sync');t.remove();await load();toast(`Sync done: ${r.added} new, ${r.updated} updated, ${r.removed} removed`+(r.skipped&&r.skipped.length?`. Skipped (not photo/video): ${r.skipped.join(', ')}`:''))}catch(e){t.remove();toast(e.message,1)}}
  else if(a=='theme'){const d=document.documentElement.dataset.t=='dark'?'light':'dark';document.documentElement.dataset.t=d;localStorage.fmTh=d}
  else if(a=='savecfg'){try{await api('saveCfg',{set:{AppName:$('#s1').value,MaxMB:$('#s2').value,MusicUrl:$('#s3').value}});await load();toast('Settings saved')}catch(e){toast(e.message,1)}}
@@ -223,7 +248,7 @@ async function act(a,b){
 document.addEventListener('click',e=>{const t=e.target;let b;
  if(b=t.closest('[data-v]'))return vAct(b.dataset.v);
  if(b=t.closest('[data-chip]'))return chip(b.dataset.chip);
- if(b=t.closest('[data-ty]')){S.ty=b.dataset.ty;S.sel.clear();return refreshGrid()}
+ if(b=t.closest('[data-ty]')){S.ty=b.dataset.ty;S.sel.clear();refreshGrid();return selbar()}
  if(b=t.closest('[data-fav]')){e.stopPropagation();return fav(b.dataset.fav)}
  if(b=t.closest('#drop')){return}
  if(b=t.closest('.card[data-l]')){if(S.selMode)tog(b.dataset.id,b);else openV(b.dataset.l,+b.dataset.i);return}
@@ -240,24 +265,41 @@ addEventListener('drop',e=>{if(!hasF(e))return;e.preventDefault(); /* a file dro
  const d=$('#drop');d&&d.classList.remove('over');if(S.v=='upload')addFiles(e.dataTransfer.files)});
 
 /* ---------- upload queue: 3 MB chunks via resumable session, runs in background ---------- */
-const uqHtml=()=>S.up.length?S.up.map((u,i)=>`<div class="u"><div>${esc(u.f.name)} <span class="mu">${fmt(u.f.size)}</span></div><div class="pb"><i style="width:${Math.round(u.p*100)}%"></i></div><div class="mu">${{q:'Waiting…',up:'Uploading '+Math.round(u.p*100)+'%',ok:'✓ Added to your album',dup:'Already in the album — skipped',err:'✗ '+esc(u.e)}[u.st]} ${u.st=='err'&&!u.fatal?`<button class="lnk" data-retry="${i}">Try again</button>`:''}</div></div>`).join(''):'';
+const uqHtml=()=>S.up.length?(S.up.some(u=>u.st=='err'&&!u.fatal)?'<div class="bar"><button class="lnk" data-retryall>↻ Retry all failed</button></div>':'')+S.up.map((u,i)=>`<div class="u"><div>${esc(u.name)} <span class="mu">${fmt(u.f.size)}</span></div><div class="pb"><i style="width:${Math.round(u.p*100)}%"></i></div><div class="mu">${{q:'Waiting…',up:'Uploading '+Math.round(u.p*100)+'%',ok:'✓ Added to your album',dup:'Already in the album — skipped',err:'✗ '+esc(u.e)}[u.st]} ${u.st=='err'&&!u.fatal?`<button class="lnk" data-retry="${i}">Try again</button>`:''}</div></div>`).join(''):'';
 const drawUp=()=>{const q=$('#uq');if(q)q.innerHTML=uqHtml()};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-retry]');if(b){const u=S.up[+b.dataset.retry];u.st='q';u.p=0;drawUp();pump()}});
+function retryUp(i,batch){const u=S.up[i];if(!u||u.st!='err'||u.fatal)return;u.st='q';u.e='';drawUp();if(!batch)pump()} /* keeps u.url / u.pos, so a retry resumes where Drive stopped */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-retry]');if(b)return retryUp(+b.dataset.retry);if(e.target.closest('[data-retryall]')){S.up.forEach((u,i)=>retryUp(i,1));drawUp();pump()}});
+function origName(f){const n=f.name||'',m=/\.([A-Za-z0-9]{2,5})$/.exec(n);
+ if(n&&!/^(image|blob|unknown)(\s?\(\d+\))?(\.(jpe?g|png|heic|heif|webp|gif))?$/i.test(n))return n; /* real names are kept exactly as they are */
+ const d=new Date(f.lastModified||Date.now()),p=x=>String(x).padStart(2,'0'); /* phone pickers that hide the real name: build IMG_YYYYMMDD_HHMMSS from the photo's own date */
+ return'IMG_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+(m?m[0]:/^video/.test(f.type)?'.mp4':'.jpg')}
 function addFiles(fs){const mx=+S.cfg.MaxMB||500,cat=($('#ucat')||{}).value,cid=!cat||cat=='__new'?'uncat':cat;
- [...fs].forEach(f=>{const u={f,cat:cid,p:0,st:'q'};
+ [...fs].forEach(f=>{const u={f,name:origName(f),cat:cid,p:0,st:'q',pos:0,url:''};
   if(!/^(image|video)\//.test(f.type)&&!/\.(jpe?g|jpe|jfif|png|webp|gif|bmp|tiff?|heic|heif|avif|mp4|mov|m4v|webm|3gp|mkv|avi)$/i.test(f.name)){u.st='err';u.fatal=1;u.e='Unsupported file type'}
   else if(!f.size){u.st='err';u.fatal=1;u.e='The file is empty'}
   else if(f.size>mx*1048576){u.st='err';u.fatal=1;u.e='Larger than '+mx+' MB'}
-  else if(S.m.some(m=>m.name==f.name&&m.size==f.size)||S.up.some(x=>x.st!='err'&&x.f.name==f.name&&x.f.size==f.size)){u.st='dup';u.p=1}
+  else if(S.m.some(m=>m.name==u.name&&m.size==f.size)||S.up.some(x=>x.st!='err'&&x.name==u.name&&x.f.size==f.size)){u.st='dup';u.p=1}
   S.up.unshift(u)});drawUp();pump()}
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 let pumping=0;
-async function pump(){if(pumping)return;pumping=1;let u,did=0;
- while(u=S.up.slice().reverse().find(x=>x.st=='q')){u.st='up';u.p=0;drawUp();
-  try{const s=await retry(()=>api('uStart',{name:u.f.name,mime:u.f.type,size:u.f.size}));if(s.dup){u.st='dup';u.p=1;drawUp();continue}
-   let pos=0,r=null;while(pos<u.f.size){const e=Math.min(pos+CH,u.f.size),data=await b64(u.f.slice(pos,e));r=await retry(()=>api('uPut',{url:s.url,s:pos,e,total:u.f.size,data,cat:u.cat}));pos=e;u.p=pos/u.f.size;drawUp()}
-   if(!r||!r.done||!r.item)throw Error('Upload did not finish. Please try again.');
-   const it=r.item,old=S.byId[it.id];if(old)Object.assign(old,it);else S.m.unshift(it);S.ver=r.ver;prep();save();u.st='ok';u.p=1;did=1;toast('Added '+u.f.name)}
+async function sendChunks(u){const size=u.f.size;let last;
+ while(u.pos<size){let ok=0,err;
+  for(let k=0;k<4&&!ok;k++){const s=u.pos,e=Math.min(s+CH,size);
+   try{const data=await b64(u.f.slice(s,e));last=await api('uPut',{url:u.url,s,e,total:size,data,cat:u.cat},180000);u.pos=e;ok=1}
+   catch(x){err=x;if(x.message=='AUTH'||(x.srv&&!TRANS.test(x.message)))throw x;await sleep(800*(k+1));
+    try{const st=await api('uStatus',{url:u.url,total:size,cat:u.cat},60000);if(st.done)return st;if(Number.isFinite(st.next)&&st.next>=0)u.pos=Math.min(st.next,size)}  /* did the chunk land before the connection dropped? continue from what Drive really has */
+    catch(y){if(/session expired/i.test(y.message))throw y}}}
+  if(!ok)throw err;u.p=u.pos/size;drawUp()}
+ return last}
+async function pump(){if(pumping&&S.up.some(x=>x.st=='up'))return;pumping=1;let u,did=0;
+ while(u=S.up.slice().reverse().find(x=>x.st=='q')){u.st='up';drawUp();
+  try{let r=null,dup=0;
+   for(let a=0;a<2&&!r&&!dup;a++){
+    if(!u.url){u.pos=0;u.p=0;const s=await retry(()=>api('uStart',{name:u.name,mime:u.f.type,size:u.f.size}));if(s.dup){dup=1;break}u.url=s.url}
+    try{r=await sendChunks(u)}catch(e){if(/session expired/i.test(e.message)&&a==0){u.url='';continue}throw e}}
+   if(dup){u.st='dup';u.p=1;drawUp();continue}
+   if(!r||!r.done||!r.item)throw Error('Upload did not finish. Please tap Try again.');
+   const it=r.item,old=S.byId[it.id];if(old)Object.assign(old,it);else S.m.unshift(it);adopt(r);prep();save();u.st='ok';u.p=1;u.url='';did=1;toast('Added '+it.name)}
   catch(e){u.st='err';u.e=e.message=='AUTH'?'Session expired — sign in, then tap Try again':e.message;
    if(e.message=='AUTH')S.up.forEach(x=>{if(x.st=='q'){x.st='err';x.e=u.e}})}
   drawUp()}
@@ -265,6 +307,9 @@ async function pump(){if(pumping)return;pumping=1;let u,did=0;
 addEventListener('beforeunload',e=>{if(pumping){e.preventDefault();e.returnValue=''}});
 
 /* ---------- viewer + slideshow ---------- */
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const swOn=()=>!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
+const streamUrl=m=>{const u=new URL('fm-video/'+m.id,navigator.serviceWorker.controller.scriptURL);u.search=new URLSearchParams({t:tok,n:m.size,m:m.mime||'video/mp4',a:API});return u.href};
 let W={l:[],i:0,t:0,u:'',ss:0,sp:5,tr:'fade',info:0,to:0,au:null};
 const PSZ=Math.min(1600,Math.max(800,Math.ceil(Math.max(screen.width,screen.height)*(devicePixelRatio||1)/400)*400)),pv=new Map();
 function preview(id){if(pv.has(id))return pv.get(id);const k='/p'+PSZ+id,p=(async()=>{try{const r=await(await caches.open('fm-pv')).match(k);if(r)return r.text()}catch(e){}
@@ -278,20 +323,24 @@ function stopSS(){clearTimeout(W.to);if(W.au){W.au.pause();W.au=null}}
 function step(d){let n=W.i,k=W.l.length;do{n=(n+d+W.l.length)%W.l.length;k--}while(W.ss&&W.l[n].type=='video'&&k>0);W.i=n;show()}
 async function show(){const m=W.l[W.i],t=++W.t;clearTimeout(W.to);URL.revokeObjectURL(W.u);W.u='';
  $('#vw').className='on'+(W.info?' hasinfo':'');
- $('#vw').innerHTML=`<div class="vtop"><span class="vn">${esc(m.name)}</span><span class="vb">${W.ss?`<select data-vs="sp"><option value="3">3s</option><option value="5">5s</option><option value="8">8s</option><option value="12">12s</option></select><select data-vs="tr"><option value="fade">Fade</option><option value="zoom">Slow zoom</option><option value="slide">Slide</option></select>`:''}<button data-v="fav" aria-label="Favorite">${m.fav?'♥':'♡'}</button><button data-v="dl" aria-label="Download">⬇</button><button data-v="info" aria-label="Details">ℹ</button>${S.role=='admin'?`<button data-v="star" aria-label="Feature on home">${m.feat?'★':'☆'}</button><button data-v="del" aria-label="Delete">🗑</button>`:''}${W.l.some(x=>x.type=='image')?`<button data-v="ss" aria-label="Slideshow">${W.ss?'⏸':'▶ Slideshow'}</button>`:''}<button data-v="x" aria-label="Close">✕</button></span></div><div class="stage" id="st"><div class="ld">Loading…</div></div><button class="nv p" data-v="p" aria-label="Previous">‹</button><button class="nv n" data-v="n" aria-label="Next">›</button>${W.info?infoHtml(m):''}`;
+ $('#vw').innerHTML=`<div class="vtop"><span class="vn">${esc(m.name)}</span><span class="vb">${W.ss?`<select data-vs="sp"><option value="3">3s</option><option value="5">5s</option><option value="8">8s</option><option value="12">12s</option></select><select data-vs="tr"><option value="fade">Fade</option><option value="zoom">Slow zoom</option><option value="slide">Slide</option></select>`:''}<button data-v="fav" aria-label="Favorite">${m.fav?'♥':'♡'}</button><button data-v="dl" aria-label="Download">⬇</button>${canSend?'<button data-v="send" aria-label="Send to a device">📤</button>':''}<button data-v="info" aria-label="Details">ℹ</button>${S.role=='admin'?`<button data-v="star" aria-label="Feature on home">${m.feat?'★':'☆'}</button><button data-v="del" aria-label="Delete">🗑</button>`:''}${W.l.some(x=>x.type=='image')?`<button data-v="ss" aria-label="Slideshow">${W.ss?'⏸':'▶ Slideshow'}</button>`:''}<button data-v="x" aria-label="Close">✕</button></span></div><div class="stage" id="st"><div class="ld">Loading…</div></div><button class="nv p" data-v="p" aria-label="Previous">‹</button><button class="nv n" data-v="n" aria-label="Next">›</button>${W.info?infoHtml(m):''}`;
  if(W.ss){$('[data-vs=sp]').value=W.sp;$('[data-vs=tr]').value=W.tr}
  if(m.type!='video'&&tm[m.id])$('#st').innerHTML=`<img class="ph" src="${tm[m.id]}" alt="">`; /* instant blurred placeholder from the cached thumbnail */
- try{if(m.type=='video'){const b=await getBlob(m,p=>{const l=$('.ld');if(t==W.t&&l)l.textContent='Loading video '+Math.round(p*100)+'%'});if(t!=W.t)return;W.u=URL.createObjectURL(b);$('#st').innerHTML=`<video src="${W.u}" controls autoplay playsinline></video>`;if(W.ss)$('video').onended=()=>step(1)}
+ try{if(m.type=='video'&&swOn()&&!m.nostream){const v=document.createElement('video');v.controls=true;v.autoplay=true;v.playsInline=true;v.src=streamUrl(m);
+   v.onerror=()=>{if(t==W.t){m.nostream=1;show()}}; /* streaming failed → fall back to download-then-play */
+   if(W.ss)v.onended=()=>step(1);$('#st').replaceChildren(v);v.play().catch(()=>{})}
+  else if(m.type=='video'){const b=await getBlob(m,p=>{const l=$('.ld');if(t==W.t&&l)l.textContent='Loading video '+Math.round(p*100)+'%'});if(t!=W.t)return;W.u=URL.createObjectURL(b);$('#st').innerHTML=`<video src="${W.u}" controls autoplay playsinline></video>`;if(W.ss)$('video').onended=()=>step(1)}
   else{const u=await preview(m.id);if(t!=W.t)return;const el=new Image();el.className='a-'+(W.ss?W.tr:'fade');el.alt=m.name;el.src=u;try{await el.decode()}catch(e){}if(t!=W.t)return;$('#st').replaceChildren(el);warm();if(W.ss)W.to=setTimeout(()=>step(1),W.sp*1000)}}
  catch(e){if(t==W.t)$('#st').innerHTML='<div class="ld">This memory could not be loaded.<br><br><button data-v="r">Try again</button></div>'}}
 const chipsH=m=>{const a=String(m.cat).split(',');return S.c.filter(c=>c.id!='uncat').map(c=>`<button class="chip${a.includes(c.id)?' on':''}" data-chip="${c.id}">${esc(c.icon)} ${esc(c.name)}</button>`).join('')+'<button class="chip" data-chip="__new">＋ New album</button>'};
-const infoHtml=m=>`<aside id="info"><div class="ih"><h3>Details</h3><button data-v="info">Close ✕</button></div><b>Albums</b><div class="chips" id="chips">${chipsH(m)}</div><span class="mu" style="font-size:12px">Tap an album to add or remove this ${m.type=='video'?'video':'photo'}.</span><dl><dt>File name</dt><dd>${esc(m.name)}</dd><dt>Type</dt><dd>${esc(m.mime||m.type)}</dd><dt>Size</dt><dd>${fmt(m.size)}</dd><dt>Taken</dt><dd>${dstr(m.taken||m.created)}</dd><dt>Added</dt><dd>${dstr(m.created)}</dd></dl><label>Caption<textarea id="dc" rows="3" placeholder="Add a few words about this moment">${esc(m.desc)}</textarea></label><button class="pri" data-v="cap">Save caption</button></aside>`;
+const infoHtml=m=>`<aside id="info"><div class="ih"><h3>Details</h3><button data-v="info">Close ✕</button></div><b>Albums</b><div class="chips" id="chips">${chipsH(m)}</div><span class="mu" style="font-size:12px">Tap an album to add or remove this ${m.type=='video'?'video':'photo'}.</span><dl><dt>File name</dt><dd>${esc(m.name)}</dd><dt>Type</dt><dd>${esc(m.mime||m.type)}</dd><dt>Size</dt><dd>${fmt(m.size)}</dd><dt>Taken</dt><dd>${dstr(m.taken||m.created)}</dd><dt>Added</dt><dd>${dstr(m.created)}</dd></dl>${m.type=='video'?`<a href="https://drive.google.com/file/d/${m.id}/view" target="_blank" rel="noopener">Open in Google Drive</a>`:''}<label>Caption<textarea id="dc" rows="3" placeholder="Add a few words about this moment">${esc(m.desc)}</textarea></label><button class="pri" data-v="cap">Save caption</button></aside>`;
 async function chip(id){const m=W.l[W.i];if(id=='__new'){id=await quickNew();if(!id)return}
  const a=String(m.cat).split(',').filter(x=>x&&x!='uncat'),n=a.includes(id)?a.filter(x=>x!=id):a.concat(id),old=m.cat;m.cat=n.join(',')||'uncat';$('#chips').innerHTML=chipsH(m);
  try{await patch([m.id],{cat:m.cat})}catch(e){m.cat=old;$('#chips').innerHTML=chipsH(m);toast(e.message,1)}}
 async function vAct(a){const m=W.l[W.i];
  if(a=='x')closeV();else if(a=='p')step(-1);else if(a=='n')step(1);else if(a=='r')show();
  else if(a=='dl')dl(m);
+ else if(a=='send')sendFiles([m]);
  else if(a=='fav'){await fav(m.id);show()}
  else if(a=='star'){try{await patch([m.id],{feat:m.feat?'':'1'});show()}catch(e){toast(e.message,1)}}
  else if(a=='info'){if(W.info){W.info=0;popL()}else{W.info=1;pushL()}show()}
@@ -300,13 +349,13 @@ async function vAct(a){const m=W.l[W.i];
  else if(a=='del'){if(await remove([m.id])){W.l=W.l.filter(x=>x.id!=m.id);if(!W.l.length)return closeV();W.i=Math.min(W.i,W.l.length-1);show()}}}
 document.addEventListener('change',e=>{const s=e.target.dataset.vs;if(s){W[s]=e.target.value;if(s=='sp'){W.sp=+e.target.value;clearTimeout(W.to);W.to=setTimeout(()=>step(1),W.sp*1000)}}});
 document.addEventListener('click',e=>{if(e.target.matches('.stage img:not(.ph)'))e.target.classList.toggle('zm')});
-document.addEventListener('keydown',e=>{if(!$('#vw').classList.contains('on')||$('#md').style.display=='grid')return;if(e.key=='Escape')closeV();else if(e.key=='ArrowRight')step(1);else if(e.key=='ArrowLeft')step(-1)});
+document.addEventListener('keydown',e=>{if(!$('#vw').classList.contains('on')||$('#md').style.display=='grid'||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return; /* arrow keys must not leave the photo while typing a caption */if(e.key=='Escape')closeV();else if(e.key=='ArrowRight')step(1);else if(e.key=='ArrowLeft')step(-1)});
 let tx=0;$('#vw').addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
-$('#vw').addEventListener('touchend',e=>{if(e.target.closest('#info')||$('.stage img.zm'))return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>70)step(d<0?1:-1)});
+$('#vw').addEventListener('touchend',e=>{if(e.target.closest('#info')||e.target.closest('video')||$('.stage img.zm'))return; /* dragging the video's seek bar must not swipe to the next item */const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>70)step(d<0?1:-1)});
 
 /* ---------- boot ---------- */
 document.documentElement.dataset.t=localStorage.fmTh||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
-try{const c=JSON.parse(localStorage.fmC||'null');if(c&&tok){Object.assign(S,{m:c.m,c:c.c,ver:c.ver,cfg:c.cfg});prep();$('#appn').textContent=S.cfg.AppName||'Family Memories'}}catch(e){}
+try{const c=JSON.parse(localStorage.fmC||'null');if(c&&tok&&Array.isArray(c.m)&&Array.isArray(c.c)){Object.assign(S,{m:c.m,c:c.c,ver:c.ver||'',cfg:c.cfg||{}});prep();$('#appn').textContent=S.cfg.AppName||'Family Memories'}}catch(e){}
 {const h0=location.hash.slice(1)||'home';history.replaceState({d:0},'','#home');if(h0!='home')history.pushState({d:1},'','#'+h0)}
 let lastLoad=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok&&Date.now()-lastLoad>3e5){lastLoad=Date.now();start()}});
 if(tok){render();start()}else{render();lock()}
